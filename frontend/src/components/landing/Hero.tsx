@@ -15,7 +15,7 @@ export function Hero() {
       {/* arch watermark */}
       <ArchWatermark className="pointer-events-none absolute inset-x-0 bottom-0 mx-auto h-64 w-full max-w-2xl text-gold-400 opacity-25 sm:h-80" />
 
-      <div className="relative px-6 pb-16 pt-14 text-center sm:px-12 sm:pb-20 sm:pt-20">
+      <div className="relative px-3 pb-8 pt-7 text-center sm:px-6 sm:pb-10 sm:pt-10">
         <p className="flex items-center justify-center gap-3 text-[0.7rem] font-semibold uppercase tracking-[0.35em] text-leaf-600 sm:text-xs">
           <Feather className="h-4 w-4 text-gold-500" aria-hidden="true" />
           An {ORGANIZATION} memorial publication
@@ -35,12 +35,14 @@ export function Hero() {
 
         <LotusDivider className="mx-auto mt-6" />
 
-        <p className="mx-auto mt-5 max-w-xl text-base leading-relaxed text-ink-700 sm:text-lg">
-          Stories, verses and paintings gathered in loving memory of Madhu —
-          a living keepsake written by the people whose lives he touched.
+        <p className="mx-auto mt-3 max-w-xl text-base leading-relaxed text-ink-700 sm:text-lg text-justify">
+         While our days are dedicated to the rigor of fiscal governance, public policy, and administrative excellence.
+         This Madhu-Smruti is a celebration of those voices beyond the desk—a curated anthology of stories, 
+          verses, reflections, and artworks contributed by our faculty, officers, staff and trainee officers. 
+          Together, these pages stand as a lasting keepsake of shared learning, camaraderie, and creative expression.
         </p>
 
-        <div className="mt-9 flex flex-col items-center justify-center gap-3 sm:flex-row sm:gap-4">
+        <div className="mt-5 flex flex-col items-center justify-center gap-3 sm:flex-row sm:gap-4">
           <LinkButton to="/submit" variant="primary" className="w-full px-6 py-3 text-base sm:w-auto">
             <PenLine className="h-5 w-5" aria-hidden="true" />
             Share your contribution
