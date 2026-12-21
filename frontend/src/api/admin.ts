@@ -1,6 +1,7 @@
 import { apiClient } from "./client";
 import type { ApiSuccess } from "../types/api";
 import type {
+  AdminContentPayload,
   AdminListParams,
   AdminListResponse,
   AdminProfile,
@@ -81,6 +82,19 @@ export async function updateAdminSubmissionStatus(
 ): Promise<AdminSubmissionDetail> {
   const response = await apiClient.patch<ApiSuccess<AdminSubmissionDetail>>(
     `/admin/submissions/${submissionId}/status`,
+    payload,
+    csrfConfig()
+  );
+  return response.data.data;
+}
+
+/** Administrator edits submission content (title, subtitle, category, description, language, writeup HTML). */
+export async function updateAdminSubmissionContent(
+  submissionId: string,
+  payload: AdminContentPayload
+): Promise<AdminSubmissionDetail> {
+  const response = await apiClient.patch<ApiSuccess<AdminSubmissionDetail>>(
+    `/admin/submissions/${submissionId}/content`,
     payload,
     csrfConfig()
   );

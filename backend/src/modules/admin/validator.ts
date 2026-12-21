@@ -17,6 +17,29 @@ export const adminStatusSchema = z.object({
   remarks: z.string().max(1000).optional(),
 });
 
+const writeupContentSchema = z.object({
+  editorJson: z.unknown().optional(),
+  htmlContent: z.string().min(1, "Writeup content is required"),
+});
+
+export const adminContentSchema = z.object({
+  title: z.string().trim().min(1, "Title is required").max(200).optional(),
+  subtitle: z.string().trim().max(200).optional().nullable(),
+  category: z.string().trim().max(80).optional().nullable(),
+  description: z.string().trim().max(2000).optional().nullable(),
+  language: z.enum(languages).optional(),
+  writeup: writeupContentSchema.optional(),
+}).refine(
+  (body) =>
+    body.title !== undefined ||
+    body.subtitle !== undefined ||
+    body.category !== undefined ||
+    body.description !== undefined ||
+    body.language !== undefined ||
+    body.writeup !== undefined,
+  { message: "At least one field must be provided to update" }
+);
+
 /**
  * Admin list query. Pagination is always server-side; the dashboard only
  * ever holds one page of results in the browser.
@@ -44,5 +67,6 @@ export const adminExportQuerySchema = adminListQuerySchema.omit({
 
 export type AdminLoginInput = z.infer<typeof adminLoginSchema>;
 export type AdminStatusInput = z.infer<typeof adminStatusSchema>;
+export type AdminContentInput = z.infer<typeof adminContentSchema>;
 export type AdminListQuery = z.infer<typeof adminListQuerySchema>;
 export type AdminExportQuery = z.infer<typeof adminExportQuerySchema>;

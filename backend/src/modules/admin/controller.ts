@@ -7,12 +7,14 @@ import {
   getImageForDownload,
   listForExport,
   listSubmissionsForAdmin,
+  updateAdminSubmissionContent,
   updateSubmissionStatus,
 } from "../submissions/service";
 import { adminCookieOptions } from "../auth/middleware";
 import { generateCsrfToken } from "../auth/service";
 import { loginAdmin } from "./auth.service";
 import type {
+  AdminContentInput,
   AdminExportQuery,
   AdminStatusInput,
   AdminLoginInput,
@@ -102,6 +104,24 @@ export async function updateStatusHandler(req: Request, res: Response): Promise<
   );
 
   sendSuccess(res, detail, `Submission status updated to "${input.status}"`);
+}
+
+/**
+ * PATCH /api/admin/submissions/:id/content
+ * Administrator edits submission content (title, subtitle, category,
+ * description, language, writeup HTML). Not restricted to drafts.
+ */
+export async function updateContentHandler(req: Request, res: Response): Promise<void> {
+  const input = req.body as AdminContentInput;
+  const admin = req.admin!;
+
+  const detail = await updateAdminSubmissionContent(
+    idParam(req.params.id),
+    input,
+    { name: admin.name }
+  );
+
+  sendSuccess(res, detail, "Submission content updated");
 }
 
 /**

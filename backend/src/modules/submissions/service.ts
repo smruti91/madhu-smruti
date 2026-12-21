@@ -5,6 +5,7 @@ import {
   submissions,
   submissionHistory,
   submissionImages,
+  writeupContents,
 } from "../../db/schema";
 import { normalizeIndianMobile } from "../../utils/phone";
 
@@ -19,7 +20,7 @@ import {
   verifyEditSession,
 } from "../auth/service";
 import type { CreateSubmissionInput, UpdateSubmissionInput } from "./validator";
-import type { AdminExportQuery, AdminListQuery } from "../admin/validator";
+import type { AdminContentInput, AdminExportQuery, AdminListQuery } from "../admin/validator";
 import { upsertWriteupContent, getWriteupContent } from "../writeups/service";
 import { listImages, replaceImages } from "../paintings/service";
 import { contributorPublicFields } from "../contributors/service";
@@ -636,6 +637,65 @@ export async function updateSubmissionStatus(
   });
 
   const contributor = await getContributorOrThrow(submission.contributorId);
+  return buildSubmissionDetail(updated, contributor);
+}
+
+/**
+ * Admin content edit. Unlike contributor edits, this is not restricted to
+ * drafts - an administrator may correct content on any submission. Runs the
+ * update and audit entry in one transaction.
+ */
+export async function updateAdminSubmissionContent(
+  submissionId: string,
+  input: AdminContentInput,
+  admin: { name: string }
+) {
+  const submission = await getSubmissionOrThrow(submissionId);
+
+  const db = getDb();
+
+  const [updated] = await db.transaction(async (tx) => {
+    const setValues: Record<string, unknown> = {};
+
+    if (input.title !== undefined) setValues.title = input.title;
+    if (input.subtitle !== undefined) setValues.subtitle = input.subtitle ?? null;
+    if (input.category !== undefined) setValues.category = input.category ?? null;
+    if (input.description !== undefined) setValues.description = input.description ?? null;
+    if (input.language !== undefined) setValues.language = input.language;
+
+    if (Object.keys(setValues).length > 0) {
+      await tx
+        .update(submissions)
+        .set(setValues)
+        .where(eq(submissions.id, submission.id));
+    }
+
+    if (input.writeup && submission.submissionType === "writeup") {
+      await tx
+        .update(writeupContents)
+        .set({
+          editorJson: input.writeup.editorJson as never,
+          htmlContent: input.writeup.htmlContent,
+          updatedAt: new Date(),
+        })
+        .where(eq(writeupContents.submissionId, submission.id));
+    }
+
+    await tx.insert(submissionHistory).values({
+      submissionId: submission.id,
+      action: "content_edited",
+      remarks: `Content edited by administrator ${admin.name}`,
+      changedBy: admin.name,
+    });
+
+    const [row] = await tx
+      .select()
+      .from(submissions)
+      .where(eq(submissions.id, submission.id));
+    return [row];
+  });
+
+  const contributor = await getContributorOrThrow(updated.contributorId);
   return buildSubmissionDetail(updated, contributor);
 }
 

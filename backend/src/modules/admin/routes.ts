@@ -8,12 +8,14 @@ import {
   loginHandler,
   logoutHandler,
   meHandler,
+  updateContentHandler,
   updateStatusHandler,
 } from "./controller";
 import { csrfProtection, requireAdmin } from "../auth/middleware";
 import { authLimiter } from "../../middleware/rateLimit";
 import { validateBody, validateQuery } from "../../middleware/validate";
 import {
+  adminContentSchema,
   adminExportQuerySchema,
   adminListQuerySchema,
   adminLoginSchema,
@@ -59,6 +61,15 @@ router.patch(
   csrfProtection,
   validateBody(adminStatusSchema),
   updateStatusHandler
+);
+
+// PATCH /api/admin/submissions/:id/content - admin edits submission content
+router.patch(
+  "/submissions/:id/content",
+  requireAdmin,
+  csrfProtection,
+  validateBody(adminContentSchema),
+  updateContentHandler
 );
 
 // GET /api/admin/export - CSV download with the active filters

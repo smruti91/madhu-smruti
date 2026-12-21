@@ -117,3 +117,15 @@ export interface AdminStatusPayload {
   status: AdminStatus;
   remarks?: string;
 }
+
+export interface AdminContentPayload {
+  title?: string;
+  subtitle?: string | null;
+  category?: string | null;
+  description?: string | null;
+  language?: AdminLanguage;
+  writeup?: {
+    editorJson?: unknown;
+    htmlContent: string;
+  };
+}

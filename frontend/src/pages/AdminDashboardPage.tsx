@@ -7,6 +7,7 @@ import {
   CheckCircle2,
   Clock3,
   Download,
+  Edit2,
   Eye,
   FileText,
   LayoutDashboard,
@@ -25,6 +26,7 @@ import {
   getAdminSubmission,
   getDashboardStats,
   listAdminSubmissions,
+  updateAdminSubmissionContent,
   updateAdminSubmissionStatus,
 } from "../api/admin";
 import { Button } from "../components/ui/Button";
@@ -33,6 +35,7 @@ import { Select } from "../components/ui/Select";
 import { Spinner } from "../components/ui/Spinner";
 import { formatIndianMobile } from "../utils/phone";
 import type {
+  AdminContentPayload,
   AdminLanguage,
   AdminListParams,
   AdminListResponse,
@@ -164,6 +167,12 @@ export function AdminDashboardPage() {
   const [remarks, setRemarks] = useState("");
   const [updating, setUpdating] = useState(false);
 
+  // Edit content state
+  const [editing, setEditing] = useState(false);
+  const [editPayload, setEditPayload] = useState<AdminContentPayload>({});
+  const [editingError, setEditingError] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+
   // Guard: verify session before rendering anything.
   useEffect(() => {
     let cancelled = false;
@@ -279,6 +288,32 @@ export function AdminDashboardPage() {
     }
   };
 
+  const openEdit = async (submissionId: string) => {
+    setDetailLoading(true);
+    setDetailError(null);
+    setEditingError(null);
+    try {
+      const data = await getAdminSubmission(submissionId);
+      setDetail(data);
+      // Jump straight into edit mode so the admin can update content at once.
+      setEditing(true);
+      setEditPayload({
+        title: data.title,
+        subtitle: data.subtitle ?? undefined,
+        category: data.category ?? undefined,
+        description: data.description ?? undefined,
+        language: data.language,
+        ...(data.writeup
+          ? { writeup: { htmlContent: data.writeup.htmlContent } }
+          : {}),
+      });
+    } catch (err) {
+      setDetailError((err as Error).message);
+    } finally {
+      setDetailLoading(false);
+    }
+  };
+
   const changeStatus = async (status: AdminStatus) => {
     if (!detail || updating) return;
     setUpdating(true);
@@ -300,6 +335,36 @@ export function AdminDashboardPage() {
     } finally {
       setUpdating(false);
     }
+  };
+
+  const handleEditSave = async () => {
+    if (!detail || saving) return;
+    setSaving(true);
+    setEditingError(null);
+    try {
+      const updated = await updateAdminSubmissionContent(detail.id, editPayload);
+      setDetail(updated);
+      setEditing(false);
+      setEditPayload({});
+      setFlash("Content updated successfully.");
+      // Refresh list so any title/description changes reflect in the table.
+      setList(await listAdminSubmissions({ ...applied, page, limit: PAGE_SIZE }));
+    } catch (err) {
+      setEditingError((err as Error).message);
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleEditCancel = () => {
+    setEditing(false);
+    setEditPayload({});
+    setEditingError(null);
+  };
+
+  const handleEditFieldChange = (payload: AdminContentPayload) => {
+    setEditPayload(payload);
+    setEditingError(null);
   };
 
   const handleExport = async () => {
@@ -481,12 +546,17 @@ export function AdminDashboardPage() {
                     <th className="px-4 py-3 font-semibold">Type</th>
                     <th className="px-4 py-3 font-semibold">Status</th>
                     <th className="px-4 py-3 font-semibold">Date</th>
-                    <th className="px-4 py-3 text-right font-semibold">Review</th>
+                    <th className="px-4 py-3 text-right font-semibold">Actions</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-cream-200">
                   {list.items.map((item) => (
-                    <SubmissionRow key={item.id} item={item} onReview={() => void openDetail(item.id)} />
+                    <SubmissionRow
+                      key={item.id}
+                      item={item}
+                      onReview={() => void openDetail(item.id)}
+                      onEdit={() => void openEdit(item.id)}
+                    />
                   ))}
                 </tbody>
               </table>
@@ -524,6 +594,17 @@ export function AdminDashboardPage() {
           updating={updating}
           error={detailError}
           onDownload={(imageId, filename) => void downloadSubmissionImage(detail.id, imageId, filename)}
+          editing={editing}
+          editPayload={editPayload}
+          onEditStart={(payload) => {
+            setEditing(true);
+            setEditPayload(payload);
+          }}
+          onEditFieldChange={handleEditFieldChange}
+          onEditSave={handleEditSave}
+          onEditCancel={handleEditCancel}
+          saving={saving}
+          editingError={editingError}
         />
       ) : null}
     </div>
@@ -571,7 +652,15 @@ function StatusBadge({ status }: { status: AdminStatus }) {
   );
 }
 
-function SubmissionRow({ item, onReview }: { item: AdminSubmissionItem; onReview: () => void }) {
+function SubmissionRow({
+  item,
+  onReview,
+  onEdit,
+}: {
+  item: AdminSubmissionItem;
+  onReview: () => void;
+  onEdit: () => void;
+}) {
   const date = item.submittedAt ?? item.updatedAt ?? item.createdAt;
   return (
     <tr className="hover:bg-cream-50">
@@ -605,14 +694,24 @@ function SubmissionRow({ item, onReview }: { item: AdminSubmissionItem; onReview
         })}
       </td>
       <td className="px-4 py-3 text-right">
-        <button
-          type="button"
-          onClick={onReview}
-          className="inline-flex items-center gap-1 rounded-lg border border-maroon-300 px-3 py-1.5 text-sm font-medium text-maroon-700 hover:bg-maroon-100"
-        >
-          <Eye className="h-4 w-4" aria-hidden="true" />
-          Review
-        </button>
+        <div className="flex items-center gap-2 justify-end">
+          <button
+            type="button"
+            onClick={onReview}
+            className="inline-flex items-center gap-1 rounded-lg border border-maroon-300 px-3 py-1.5 text-sm font-medium text-maroon-700 hover:bg-maroon-100"
+          >
+            <Eye className="h-4 w-4" aria-hidden="true" />
+            Review
+          </button>
+          <button
+            type="button"
+            onClick={onEdit}
+            className="inline-flex items-center gap-1 rounded-lg border border-gold-300 px-3 py-1.5 text-sm font-medium text-gold-800 hover:bg-gold-100"
+          >
+            <Edit2 className="h-4 w-4" aria-hidden="true" />
+            Edit
+          </button>
+        </div>
       </td>
     </tr>
   );
@@ -673,6 +772,14 @@ function ReviewPanel({
   updating,
   error,
   onDownload,
+  editing,
+  editPayload,
+  onEditStart,
+  onEditFieldChange,
+  onEditSave,
+  onEditCancel,
+  saving,
+  editingError,
 }: {
   detail: AdminSubmissionDetail;
   remarks: string;
@@ -682,6 +789,14 @@ function ReviewPanel({
   updating: boolean;
   error: string | null;
   onDownload: (imageId: string, filename?: string) => void;
+  editing: boolean;
+  editPayload: AdminContentPayload;
+  onEditStart: (payload: AdminContentPayload) => void;
+  onEditFieldChange: (payload: AdminContentPayload) => void;
+  onEditSave: () => void;
+  onEditCancel: () => void;
+  saving: boolean;
+  editingError: string | null;
 }) {
   return (
     <div
@@ -699,14 +814,54 @@ function ReviewPanel({
             </div>
             <h2 className="mt-2 font-display text-2xl font-bold text-maroon-800">{detail.title}</h2>
           </div>
-          <button
-            type="button"
-            onClick={onClose}
-            className="rounded-lg p-2 text-ink-400 hover:bg-cream-200 hover:text-ink-700"
-            aria-label="Close review"
-          >
-            <X className="h-5 w-5" />
-          </button>
+          <div className="flex items-center gap-2">
+            {editing ? (
+              <>
+                <Button
+                  variant="outline"
+                  disabled={saving}
+                  onClick={onEditCancel}
+                >
+                  Cancel
+                </Button>
+                <Button
+                  disabled={saving}
+                  onClick={onEditSave}
+                  className="bg-maroon-600 hover:bg-maroon-700"
+                >
+                  {saving ? "Saving…" : "Save changes"}
+                </Button>
+              </>
+            ) : (
+              <Button
+                variant="outline"
+                onClick={() => {
+                  onEditCancel();
+                  onEditStart({
+                    title: detail.title,
+                    subtitle: detail.subtitle ?? undefined,
+                    category: detail.category ?? undefined,
+                    description: detail.description ?? undefined,
+                    language: detail.language,
+                    ...(detail.writeup
+                      ? { writeup: { htmlContent: detail.writeup.htmlContent } }
+                      : {}),
+                  });
+                }}
+              >
+                <Edit2 className="h-4 w-4" aria-hidden="true" />
+                Edit content
+              </Button>
+            )}
+            <button
+              type="button"
+              onClick={onClose}
+              className="rounded-lg p-2 text-ink-400 hover:bg-cream-200 hover:text-ink-700"
+              aria-label="Close review"
+            >
+              <X className="h-5 w-5" />
+            </button>
+          </div>
         </div>
 
         <div className="space-y-6 p-6">
@@ -778,6 +933,19 @@ function ReviewPanel({
                 ))}
               </div>
             </section>
+          ) : null}
+
+          {/* Edit form (shown when admin clicks Edit content) */}
+          {editing ? (
+            <EditForm
+              detail={detail}
+              payload={editPayload}
+              onChange={onEditFieldChange}
+              onSave={onEditSave}
+              onCancel={onEditCancel}
+              saving={saving}
+              error={editingError}
+            />
           ) : null}
 
           {/* History */}
@@ -862,5 +1030,161 @@ function ReviewPanel({
         </div>
       </div>
     </div>
+  );
+}
+
+/**
+ * Inline edit form for administrator content corrections. Fields shown
+ * depend on the submission type (writeup vs painting).
+ */
+function EditForm({
+  detail,
+  payload,
+  onChange,
+  onSave,
+  onCancel,
+  saving,
+  error,
+}: {
+  detail: AdminSubmissionDetail;
+  payload: AdminContentPayload;
+  onChange: (payload: AdminContentPayload) => void;
+  onSave: () => void;
+  onCancel: () => void;
+  saving: boolean;
+  error: string | null;
+}) {
+  const isWriteup = detail.submissionType === "writeup";
+
+  const setField = (key: keyof AdminContentPayload, value: unknown) => {
+    onChange({ ...payload, [key]: value });
+  };
+
+  return (
+    <section className="rounded-lg border border-gold-200 bg-white p-6">
+      <div className="flex items-center justify-between mb-4">
+        <h3 className="font-display font-semibold text-maroon-800">Edit content</h3>
+        <span className="text-xs text-ink-400">{isWriteup ? "Write-up" : "Painting"}</span>
+      </div>
+
+      {error ? (
+        <p className="mb-4 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+          {error}
+        </p>
+      ) : null}
+
+      <div className="grid gap-4 sm:grid-cols-2">
+        <div className="sm:col-span-2">
+          <label className="block text-sm font-medium text-ink-700 mb-1">Title</label>
+          <input
+            type="text"
+            value={payload.title ?? detail.title}
+            onChange={(e) => setField("title", e.target.value)}
+            className="w-full rounded-lg border border-cream-300 bg-white px-3 py-2 text-sm text-ink-900 focus:border-gold-400 focus:outline-none"
+            placeholder="Title"
+          />
+        </div>
+
+        {isWriteup ? (
+          <>
+            <div>
+              <label className="block text-sm font-medium text-ink-700 mb-1">Subtitle</label>
+              <input
+                type="text"
+                value={payload.subtitle ?? detail.subtitle ?? ""}
+                onChange={(e) => setField("subtitle", e.target.value || null)}
+                className="w-full rounded-lg border border-cream-300 bg-white px-3 py-2 text-sm text-ink-900 focus:border-gold-400 focus:outline-none"
+                placeholder="Subtitle"
+              />
+            </div>
+            <div>
+              <label className="block text-sm font-medium text-ink-700 mb-1">Category</label>
+              <input
+                type="text"
+                value={payload.category ?? detail.category ?? ""}
+                onChange={(e) => setField("category", e.target.value || null)}
+                className="w-full rounded-lg border border-cream-300 bg-white px-3 py-2 text-sm text-ink-900 focus:border-gold-400 focus:outline-none"
+                placeholder="Category"
+              />
+            </div>
+            <div>
+              <label className="block text-sm font-medium text-ink-700 mb-1">Language</label>
+              <select
+                value={payload.language ?? detail.language}
+                onChange={(e) =>
+                  setField("language", e.target.value as AdminLanguage)
+                }
+                className="w-full rounded-lg border border-cream-300 bg-white px-3 py-2 text-sm text-ink-900 focus:border-gold-400 focus:outline-none"
+              >
+                <option value="english">English</option>
+                <option value="hindi">Hindi</option>
+                <option value="odia">Odia</option>
+              </select>
+            </div>
+            <div className="sm:col-span-2">
+              <label className="block text-sm font-medium text-ink-700 mb-1">
+                Writeup content (HTML)
+              </label>
+              <textarea
+                value={payload.writeup?.htmlContent ?? detail.writeup?.htmlContent ?? ""}
+                onChange={(e) =>
+                  setField("writeup", {
+                    htmlContent: e.target.value,
+                    editorJson: detail.writeup?.editorJson,
+                  })
+                }
+                rows={12}
+                className="w-full rounded-lg border border-cream-300 bg-white px-3 py-2 text-sm text-ink-900 font-mono focus:border-gold-400 focus:outline-none"
+                placeholder="Writeup content…"
+              />
+            </div>
+          </>
+        ) : (
+          <>
+            <div>
+              <label className="block text-sm font-medium text-ink-700 mb-1">Description</label>
+              <textarea
+                value={payload.description ?? detail.description ?? ""}
+                onChange={(e) => setField("description", e.target.value || null)}
+                rows={4}
+                className="w-full rounded-lg border border-cream-300 bg-white px-3 py-2 text-sm text-ink-900 focus:border-gold-400 focus:outline-none"
+                placeholder="Description…"
+              />
+            </div>
+            <div>
+              <label className="block text-sm font-medium text-ink-700 mb-1">Language</label>
+              <select
+                value={payload.language ?? detail.language}
+                onChange={(e) =>
+                  setField("language", e.target.value as AdminLanguage)
+                }
+                className="w-full rounded-lg border border-cream-300 bg-white px-3 py-2 text-sm text-ink-900 focus:border-gold-400 focus:outline-none"
+              >
+                <option value="english">English</option>
+                <option value="hindi">Hindi</option>
+                <option value="odia">Odia</option>
+              </select>
+            </div>
+          </>
+        )}
+      </div>
+
+      <div className="mt-6 flex flex-wrap gap-2">
+        <Button
+          variant="outline"
+          disabled={saving}
+          onClick={onCancel}
+        >
+          Cancel
+        </Button>
+        <Button
+          disabled={saving}
+          onClick={onSave}
+          className="bg-maroon-600 hover:bg-maroon-700"
+        >
+          {saving ? "Saving…" : "Save changes"}
+        </Button>
+      </div>
+    </section>
   );
 }
