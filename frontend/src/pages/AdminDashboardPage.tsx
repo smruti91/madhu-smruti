@@ -33,6 +33,7 @@ import { Button } from "../components/ui/Button";
 import { Input } from "../components/ui/Input";
 import { Select } from "../components/ui/Select";
 import { Spinner } from "../components/ui/Spinner";
+import { WriteupEditor } from "../components/editor/WriteupEditor";
 import { formatIndianMobile } from "../utils/phone";
 import type {
   AdminContentPayload,
@@ -304,7 +305,12 @@ export function AdminDashboardPage() {
         description: data.description ?? undefined,
         language: data.language,
         ...(data.writeup
-          ? { writeup: { htmlContent: data.writeup.htmlContent } }
+          ? {
+              writeup: {
+                htmlContent: data.writeup.htmlContent,
+                editorJson: data.writeup.editorJson,
+              },
+            }
           : {}),
       });
     } catch (err) {
@@ -844,7 +850,12 @@ function ReviewPanel({
                     description: detail.description ?? undefined,
                     language: detail.language,
                     ...(detail.writeup
-                      ? { writeup: { htmlContent: detail.writeup.htmlContent } }
+                      ? {
+                          writeup: {
+                            htmlContent: detail.writeup.htmlContent,
+                            editorJson: detail.writeup.editorJson,
+                          },
+                        }
                       : {}),
                   });
                 }}
@@ -1123,19 +1134,14 @@ function EditForm({
             </div>
             <div className="sm:col-span-2">
               <label className="block text-sm font-medium text-ink-700 mb-1">
-                Writeup content (HTML)
+                Writeup content
               </label>
-              <textarea
-                value={payload.writeup?.htmlContent ?? detail.writeup?.htmlContent ?? ""}
-                onChange={(e) =>
-                  setField("writeup", {
-                    htmlContent: e.target.value,
-                    editorJson: detail.writeup?.editorJson,
-                  })
+              <WriteupEditor
+                initialJson={payload.writeup?.editorJson ?? detail.writeup?.editorJson}
+                initialHtml={payload.writeup?.htmlContent ?? detail.writeup?.htmlContent ?? ""}
+                onChange={({ html, json }) =>
+                  setField("writeup", { htmlContent: html, editorJson: json })
                 }
-                rows={12}
-                className="w-full rounded-lg border border-cream-300 bg-white px-3 py-2 text-sm text-ink-900 font-mono focus:border-gold-400 focus:outline-none"
-                placeholder="Writeup content…"
               />
             </div>
           </>
