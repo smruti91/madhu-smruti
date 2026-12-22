@@ -8,6 +8,7 @@ const navLinks = [
   { to: "/", label: "Home", end: true },
   { to: "/submit", label: "Submit" },
   { to: "/track", label: "Track Article" },
+  { to: "/admin", label: "Admin" },
 ];
 
 /** Tiny live status dot for the footer (API health). */
